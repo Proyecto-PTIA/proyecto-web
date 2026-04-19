@@ -1,0 +1,52 @@
+name: Deploy to Hugging Face (Recommender)
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+          lfs: true
+
+      - name: Push to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          # 1. Configurar identidad del usuario
+          git config --global user.email "paco.andres03@gmail.com"
+          git config --global user.name "Oscar Andrés Sánchez"
+          
+          # 2. Inicializar Git LFS
+          git lfs install
+          
+          # 3. Clonar el Space de Hugging Face (Nuevo link de búsqueda)
+          git clone https://huggingface.co/spaces/escorpionfake/Busqueda-recetas target_space
+          
+          # 4. Sincronizar archivos (excluyendo carpetas de git y la temporal)
+          rsync -av --exclude=".git" --exclude="target_space" --exclude=".github" ./ target_space/
+          
+          # 5. Entrar a la carpeta del Space
+          cd target_space
+          
+          # 6. Rastrear archivos de datos y modelos (Importante para evitar errores de tamaño)
+          git lfs track "*.gz"
+          git lfs track "*.pkl"
+          git add .gitattributes
+          
+          # 7. Añadir todos los archivos sincronizados
+          git add .
+          
+          # 8. Commit y Push
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "Auto deploy: S.I.R.I. Recommender Engine"
+            git push https://escorpionfake:${{ secrets.HF_TOKEN }}@huggingface.co/spaces/escorpionfake/Busqueda-recetas main --force
+          else
+            echo "No se detectaron cambios para desplegar."
+          fi
